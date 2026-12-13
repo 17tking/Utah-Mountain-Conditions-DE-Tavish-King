@@ -1,0 +1,9 @@
+Beginning January, the schema, fields, and data will undergo some updates to improve the quality of the project.
+
+I will be listing these updates along with the date I created them and the date I applied them.
+
+(12/13/2026) 
+- Add Table IDs that are generated with unix-timestamp of when record was created + 6 random vars in suffix
+- Update hourly schema similar to other schemas
+- remove lightning data (not usable)
+- set up backup database to perform tests when schema changes or data is transformed
