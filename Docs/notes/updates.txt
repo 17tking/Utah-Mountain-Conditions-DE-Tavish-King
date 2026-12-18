@@ -7,3 +7,8 @@ I will be listing these updates along with the date I created them and the date 
 - Update hourly schema similar to other schemas
 - remove lightning data (not usable)
 - set up backup database to perform tests when schema changes or data is transformed
+
+(12/17/2026)
+- add alert system for dag runs
+- split dag into 1 dag per data source for more efficient 
+testing and debugging when a run fails
