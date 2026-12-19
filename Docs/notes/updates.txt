@@ -12,3 +12,6 @@ I will be listing these updates along with the date I created them and the date 
 - add alert system for dag runs
 - split dag into 1 dag per data source for more efficient 
 testing and debugging when a run fails
+
+(12/19/2026)
+- add schema docs and claude skill files
