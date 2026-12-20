@@ -106,25 +106,3 @@ create table bronze.openmeteo_hourly (
 -- Unique index to prevent duplicate ingestion runs
 create unique index if not exists bronze_openmeteo_hourly_unique_idx
 on bronze.openmeteo_hourly (mtn_id, pulled_at);
-
-
--- ----------------------------
--- bronze.openmeteo_lightning
--- ----------------------------
-drop table if exists bronze.openmeteo_lightning cascade;
-
-create table bronze.openmeteo_lightning (
-    mtn_id                  INT             REFERENCES bronze.wiki_mtns(mtn_id),
-    latitude                FLOAT           NOT NULL,
-    longitude               FLOAT           NOT NULL,
-    measured_at_m           INT,
-    timezone                VARCHAR(100),
-    timezone_abbreviation   VARCHAR(5),
-    utc_offset_seconds      INT,
-    pulled_at               TIMESTAMPTZ     NOT NULL,
-    lightning_forecast      JSONB           NOT NULL
-);
-
--- Unique index to prevent duplicate ingestion runs
-create unique index if not exists bronze_openmeteo_lightning_unique_idx
-on bronze.openmeteo_lightning (mtn_id, pulled_at);

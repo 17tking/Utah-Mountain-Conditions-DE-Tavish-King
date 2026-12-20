@@ -170,19 +170,3 @@ create table silver.openmeteo_hourly (
     hrly_freezing_level_height_m    NUMERIC(10,2),
     PRIMARY KEY (mtn_id, hrly_time)
 );
-
-
--- ------------------------------
--- silver.openmeteo_lightning
--- ------------------------------
-drop table if exists silver.openmeteo_lightning cascade;
-
-create table silver.openmeteo_lightning (
-    mtn_id              INT             NOT NULL REFERENCES silver.wiki_mtns(mtn_id),
-    measured_at_m       INT,
-    pulled_at           TIMESTAMPTZ,
-    ltng_time           TIMESTAMP       NOT NULL,
-    ltng_potential_j_kg_max NUMERIC(10,2),
-	ltng_potential_j_kg_mean NUMERIC(10,2),
-    PRIMARY KEY (mtn_id, ltng_time)
-);
