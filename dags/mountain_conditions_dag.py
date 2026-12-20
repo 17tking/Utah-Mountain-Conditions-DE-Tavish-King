@@ -60,11 +60,6 @@ with DAG(
         bash_command=f'python "{etl_path}/extract_load_openmeteo_hour_forecast.py"'
     )
 
-    openmeteo_lightning_task = BashOperator(
-        task_id="om_ltng_etl",
-        bash_command=f'python "{etl_path}/extract_load_openmeteo_lightning_forecast.py"'
-    )
-
     openweather_alerts_task = BashOperator(
         task_id="ow_alerts_etl",
         bash_command=f'python "{etl_path}/extract_load_alerts.py"'
@@ -83,12 +78,6 @@ with DAG(
         env={'PGPASSWORD': '{{ var.value.password }}'}
     )
 
-    load_lightning_task = BashOperator(
-        task_id="load_ltng_silver",
-        bash_command='psql -h host.docker.internal -U tavishk17 -d utahmountains -f "/opt/airflow/scripts/SQL/Silver/load_om_lightning_silver.sql"',
-        env={'PGPASSWORD': '{{ var.value.password }}'}
-    )
-
     load_alerts_task = BashOperator(
         task_id="load_alerts_silver",
         bash_command='psql -h host.docker.internal -U tavishk17 -d utahmountains -f "/opt/airflow/scripts/SQL/Silver/load_alerts_silver.sql"',
@@ -100,13 +89,12 @@ with DAG(
     # ====================
 
     # Run Bronze tasks sequentially (prevent hitting the API too hard)
-    master_mountains_task >> load_mountains_task >> daily_forecast_task >> openmeteo_hourly_task >> openmeteo_lightning_task >> openweather_alerts_task
+    master_mountains_task >> load_mountains_task >> daily_forecast_task >> openmeteo_hourly_task >> openweather_alerts_task
     
     # After all bronze loads complete, silver transforms run in parallel
     openweather_alerts_task >> [
         load_daily_forecast_task,
         load_hourly_task,
-        load_lightning_task,
         load_alerts_task,
     ]
     
