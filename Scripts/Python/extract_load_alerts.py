@@ -3,9 +3,10 @@ import psycopg2
 from psycopg2.extras import execute_values
 import json
 import time
+from datetime import timezone, datetime
 import os
 from dotenv import load_dotenv
-from utils import get_summits, generate_id
+from utils import get_summits, generate_tablerow_id
 
 # ===============================================================
 # This script extracts daily weather alerts for all summits listed
@@ -45,6 +46,11 @@ def fetch_alerts(latitude, longitude):
         return []
     
     alerts = alert_data.get("alerts") or []
+
+    # insert alert row ID into json for loading into silver layer
+    for alert in alerts:
+        alert["alert_id"] = generate_tablerow_id()
+
     return alerts
 
 
@@ -65,13 +71,14 @@ def extract_all_summits():
             failed_summits.append(s["mountain_id"])
             continue
 
+        # Record ingestion time in UTC
+        create_date = datetime.now(timezone.utc).isoformat()
+
         for a in alerts:
             results.append({
-                "alert_id": generate_id(),
                 "mountain_id": s["mountain_id"],
-                "alert_latitude": s["mountain_latitude"],
-                "alert_longitude": s["mountain_longitude"],
-                "alert_json": a
+                "alert_json": a,
+                "create_date": create_date
             })
 
         time.sleep(0.5)
@@ -101,11 +108,9 @@ def load_alerts_to_postgres(results):
 
     insert_alerts_query = """
         INSERT INTO bronze.alerts_stg (
-            alert_id,
             mountain_id, 
-            alert_latitude, 
-            alert_longitude, 
-            alert_json
+            alert_json,
+            create_date
             ) VALUES %s
         ON CONFLICT DO NOTHING
     """
@@ -113,11 +118,9 @@ def load_alerts_to_postgres(results):
     # Preparing data for execute values
     values = [
         (
-            r["alert_id"],
             r["mountain_id"],
-            r["alert_latitude"],
-            r["alert_longitude"],
-            json.dumps(r["alert_json"])
+            json.dumps(r["alert_json"]),
+            r["create_date"]
         )
         for r in results
     ]
@@ -125,7 +128,7 @@ def load_alerts_to_postgres(results):
     try:
         execute_values(cur, insert_alerts_query, values)
         conn.commit()
-        print(f"Sick! {cur.rowcount} new alerts inserted into bronze.openweather_alerts")
+        print(f"Sick! {cur.rowcount} new alerts inserted into bronze.alerts_stg")
     except Exception as e:
         conn.rollback()
         print(f"Error inserting alerts: {e}")

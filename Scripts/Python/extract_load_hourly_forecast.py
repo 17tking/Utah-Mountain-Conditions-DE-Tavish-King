@@ -6,15 +6,14 @@ import os
 import json
 import time
 import copy
-from utils import get_summits, log_api_call, call_api_with_retry  # custom function to retrieve summits list
+from utils import get_summits, log_api_call, call_api_with_retry, generate_tablerow_id  # custom function to retrieve summits list
  
 # ===============================================================================================
 # This script extracts on-the-hour weather forecasts for all summits listed from the Open-Meteo API.
-# It stores the raw JSON response along with basic metadata (latitude, longitude, elevation, timezone)
-# in the `bronze.openmeteo_hourly` PostgreSQL table.
+# It stores the raw JSON response along with basic metadata (elevation, create_date)
+# in the `bronze.hourly_stg` PostgreSQL table.
 #
-# This script is intended to run 23x/day starting at @ 1am and ending at 12am to maintain
-# up-to-date hourly forecast data.
+# This script is intended to run 1x/day.
 # =================================================================================================
  
  
@@ -59,8 +58,7 @@ def main():
     print("=" * 50)
  
     for s in summits:
-        # Deep copy base params so each summit has its own lat/lon
-        # and the shared "hourly" list is not mutated
+        # Lat and Long derive from summit list
         params = copy.deepcopy(base_params)
         params["latitude"] = s["mountain_latitude"]
         params["longitude"] = s["mountain_longitude"]
@@ -87,47 +85,30 @@ def main():
             continue
  
         # Parse JSON response
-        raw_json = r.json()
- 
-        # Extract basic metadata for convenience
-        latitude = raw_json.get("latitude")
-        longitude = raw_json.get("longitude")
-        measured_at_m = raw_json.get("elevation")
-        tz_name = raw_json.get("timezone")
-        tz_abbrev = raw_json.get("timezone_abbreviation")
-        utc_offset = raw_json.get("utc_offset_seconds")
- 
-        # Record ingestion time in UTC
-        pulled_at = datetime.now(timezone.utc).isoformat()
- 
-        # Append as tuple for batch insert
-        # Note: raw_json must be serialized to JSON string for PostgreSQL JSONB column
+        hourly_json = r.json()
+        create_date = datetime.now(timezone.utc).isoformat()
+        measured_at = hourly_json.get("elevation")
+
+        # generating hourly row IDs inside JSON for ingestion into silver layer
+        hourly = hourly_json.get("hourly", {})
+        hourly["hourly_id"] = [generate_tablerow_id() for _ in hourly.get("time", [])]
+
         rows.append((
-            s["mountain_id"],
-            latitude,
-            longitude,
-            measured_at_m,
-            tz_name,
-            tz_abbrev,
-            utc_offset,
-            pulled_at,
-            json.dumps(raw_json)
-        ))
+                s["mountain_id"],
+                measured_at,
+                json.dumps(hourly_json),
+                create_date
+            ))
  
     # ------------------------------------
     # Insert into PostgreSQL Bronze Table
     # ------------------------------------
     insert_hourly_query = """
-        INSERT INTO bronze.openmeteo_hourly (
-            mtn_id,
-            latitude,
-            longitude,
-            measured_at_m,
-            timezone,
-            timezone_abbreviation,
-            utc_offset_seconds,
-            pulled_at,
-            hourly_forecast
+        INSERT INTO bronze.hourly_stg (
+            mountain_id,
+            measured_at,
+            hourly_json,
+            create_date
         ) VALUES %s
     """
  
@@ -143,7 +124,7 @@ def main():
     try:
         execute_values(cur, insert_hourly_query, rows)
         conn.commit()
-        print(f"Kobe! {cur.rowcount} rows inserted into bronze.openmeteo_hourly")
+        print(f"Kobe! {cur.rowcount} rows inserted into bronze.hourly_stg")
     except Exception as e:
         conn.rollback()
         print("=" * 50)
