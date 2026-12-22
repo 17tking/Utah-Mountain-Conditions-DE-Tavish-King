@@ -24,9 +24,9 @@ Warning:
 -- -------------------------
 -- bronze.mountains_stg
 -- -------------------------
-drop table if exists bronze.mountains_stg cascade;
+DROP TABLE IF EXISTS bronze.mountains_stg cascade;
 
-create table bronze.mountains_stg (
+CREATE TABLE bronze.mountains_stg (
     mountain_id         INT            PRIMARY KEY,
     mountain_name       VARCHAR(100),
     mountain_range      VARCHAR(100),
@@ -39,27 +39,24 @@ create table bronze.mountains_stg (
     mountain_latitude   DECIMAL(9,6),
     mountain_longitude  DECIMAL(9,6),
 	mountain_timezone   VARCHAR(50),
-    create_date         TIMESTAMP       DEFAULT CURRENT_TIMESTAMP
+    create_date         TIMESTAMPTZ    NOT NULL DEFAULT(CURRENT_TIMESTAMP)
 );
 
 
 -- -------------------------
 -- bronze.alerts_stg
 -- -------------------------
-drop table if exists bronze.alerts_stg cascade;
+DROP TABLE IF EXISTS bronze.alerts_stg cascade;
 
-create table bronze.alerts_stg (
-    alert_id         VARCHAR(24)   PRIMARY KEY,
+CREATE TABLE bronze.alerts_stg (
     mountain_id      INT           REFERENCES bronze.mountains_stg(mountain_id),
-    alert_latitude   FLOAT         NOT NULL,
-    alert_longitude  FLOAT         NOT NULL,
-    create_date      TIMESTAMP     NOT NULL,
-    alert_json       JSONB         NOT NULL
+    alert_json       JSONB         NOT NULL,
+    create_date      TIMESTAMPTZ   NOT NULL DEFAULT(CURRENT_TIMESTAMP)
 );
 
 -- Unique index to prevent duplicate alerts
-create unique index if not exists bronze_alerts_unique_idx
-on bronze.alerts_stg (
+CREATE UNIQUE INDEX if NOT EXISTS bronze_alerts_unique_idx
+ON bronze.alerts_stg (
     mountain_id,
     (alert_json->>'event'),
     (alert_json->>'start'),
@@ -70,39 +67,32 @@ on bronze.alerts_stg (
 -- -------------------------
 -- bronze.daily_stg
 -- -------------------------
-drop table if exists bronze.daily_stg cascade;
+DROP TABLE IF EXISTS bronze.daily_stg cascade;
 
-create table bronze.daily_stg (
+CREATE TABLE bronze.daily_stg (
     mountain_id             INT             PRIMARY KEY REFERENCES bronze.mountains_stg(mountain_id),
-    daily_latitude          FLOAT           NOT NULL,
-    daily_longitude         FLOAT           NOT NULL,
     measured_at             INT,
-    create_date             TIMESTAMP       DEFAULT CURRENT_TIMESTAMP,
-    daily_json              JSONB           NOT NULL
+    daily_json              JSONB           NOT NULL,
+    create_date             TIMESTAMPTZ    NOT NULL DEFAULT(CURRENT_TIMESTAMP)
 );
 
 -- Unique index to prevent duplicate ingestion runs
-create unique index if not exists bronze_openmeteo_daily_unique_idx
-on bronze.daily_stg (mountain_id, create_date);
+CREATE UNIQUE INDEX if NOT EXISTS bronze_openmeteo_daily_unique_idx
+ON bronze.daily_stg (mountain_id, create_date);
 
 
 -- -------------------------
--- bronze.openmeteo_hourly
+-- bronze.hourly_stg
 -- -------------------------
-drop table if exists bronze.openmeteo_hourly cascade;
+DROP TABLE IF EXISTS bronze.hourly_stg cascade;
 
-create table bronze.openmeteo_hourly (
-    mtn_id                  INT             REFERENCES bronze.wiki_mtns(mtn_id),
-    latitude                FLOAT           NOT NULL,
-    longitude               FLOAT           NOT NULL,
-    measured_at_m           INT,
-    timezone                VARCHAR(100),
-    timezone_abbreviation   VARCHAR(5),
-    utc_offset_seconds      INT,
-    pulled_at               TIMESTAMPTZ     NOT NULL,
-    hourly_forecast         JSONB           NOT NULL
+CREATE TABLE bronze.hourly_stg (
+    mountain_id             INT             PRIMARY KEY REFERENCES bronze.mountains_stg(mountain_id),
+    measured_at             INT,
+    hourly_json             JSONB           NOT NULL,
+    create_date             TIMESTAMPTZ     NOT NULL DEFAULT(CURRENT_TIMESTAMP) -- timestamp will be created if none is ingested from extract_load script
 );
 
 -- Unique index to prevent duplicate ingestion runs
-create unique index if not exists bronze_openmeteo_hourly_unique_idx
-on bronze.openmeteo_hourly (mtn_id, pulled_at);
+CREATE UNIQUE INDEX if NOT EXISTS bronze_openmeteo_hourly_unique_idx
+ON bronze.hourly_stg (mountain_id, create_date);

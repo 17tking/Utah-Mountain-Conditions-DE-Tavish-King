@@ -13,7 +13,7 @@ Notes:
 	- Tables are designed for incremental loading with upserts
 	- JSON fields from Bronze are transformed into relational columns
 	- No business logic or aggregation is applied
-	- mountain_latitude, mountain_longitude, elevation_m, and mountain_timezone are mountain-level
+	- mountain_latitude, mountain_longitude, elevation, and mountain_timezone are mountain-level
 	  attributes and live only in silver.mountains — they are not
 	  repeated in fact tables (3NF)
 =============================================================
@@ -38,7 +38,7 @@ create table silver.mountains (
     mountain_latitude    DECIMAL(9,6)    NOT NULL CHECK (mountain_latitude BETWEEN -90 AND 90),
     mountain_longitude   DECIMAL(9,6)    NOT NULL CHECK (mountain_longitude BETWEEN -180 AND 180),
     mountain_timezone    VARCHAR(50)
-    create_date          TIMESTAMP       DEFAULT CURRENT_TIMESTAMP
+    create_date          TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 
@@ -63,16 +63,13 @@ drop table if exists silver.alerts cascade;
 create table silver.alerts (
     alert_id         VARCHAR(24)     PRIMARY KEY,
     mountain_id      INT             NOT NULL REFERENCES silver.mountains(mountain_id),
-	create_date      TIMESTAMP       DEFAULT CURRENT_TIMESTAMP,
     sender_name      VARCHAR(100),
     event_name       VARCHAR(100)    NOT NULL,
     start_time       TIMESTAMPTZ     NOT NULL,
     end_time         TIMESTAMPTZ     NOT NULL CHECK (end_time >= start_time),
-    description      TEXT            CHECK (length(description) <= 5000),
+    description      TEXT,
     alert_tags       JSONB,
-
-    CONSTRAINT openmeteo_alert_unique
-        UNIQUE (mountain_id, event_name, start_time)
+    create_date      TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 
@@ -82,34 +79,33 @@ create table silver.alerts (
 drop table if exists silver.daily cascade;
 
 create table silver.daily (
-    daily_id                            VARCHAR(24)     PRIMARY KEY DEFAULT left(replace(gen_random_uuid()::text, '-', ''), 24),
+    daily_id                            VARCHAR(24)     PRIMARY KEY,
     mountain_id                         INT             NOT NULL REFERENCES silver.mountains(mountain_id),
-    measured_at                         INT,
-    create_date                         TIMESTAMP       DEFAULT CURRENT_TIMESTAMP,
     forecast_date                       DATE            NOT NULL,
-    sunset                              TIMESTAMPTZ,
-    sunrise                             TIMESTAMPTZ,
+    measured_at                         INT,
+    sunrise                             TIMESTAMP,
+    sunset                              TIMESTAMP,
     weather_code                        INT             REFERENCES silver.weathercodes(weather_code),
-    rain_sum_mm                         NUMERIC(10,2)   CHECK (rain_sum_mm >= 0),
-    showers_sum_mm                      NUMERIC(10,2)   CHECK (showers_sum_mm >= 0),
-    snowfall_sum_cm                     NUMERIC(10,2)   CHECK (snowfall_sum_cm >= 0),
     uv_index_max                        NUMERIC(5,2),
+    sunshine_duration_seconds           NUMERIC(10,2)   CHECK (sunshine_duration_seconds >= 0),
+    daylight_duration_seconds           NUMERIC(10,2)   CHECK (daylight_duration_seconds >= 0),
     visibility_max_m                    NUMERIC(10,2),
     visibility_min_m                    NUMERIC(10,2),
     visibility_mean_m                   NUMERIC(10,2),
     cloud_cover_max_pct                 INT             CHECK (cloud_cover_max_pct BETWEEN 0 AND 100),
     cloud_cover_min_pct                 INT             CHECK (cloud_cover_min_pct BETWEEN 0 AND 100),
     cloud_cover_mean_pct                INT             CHECK (cloud_cover_mean_pct BETWEEN 0 AND 100),
-    dew_point_2m_max_celsius            NUMERIC(5,2),
-    dew_point_2m_min_celsius            NUMERIC(5,2),
-    dew_point_2m_mean_celsius           NUMERIC(5,2),
-    daylight_duration_seconds           NUMERIC(10,2)   CHECK (daylight_duration_seconds >= 0),
+    rain_sum_mm                         NUMERIC(10,2)   CHECK (rain_sum_mm >= 0),
+    showers_sum_mm                      NUMERIC(10,2)   CHECK (showers_sum_mm >= 0),
+    snowfall_sum_cm                     NUMERIC(10,2)   CHECK (snowfall_sum_cm >= 0),
     precipitation_sum_mm                NUMERIC(10,2)   CHECK (precipitation_sum_mm >= 0),
     precipitation_hours                 NUMERIC(10,2)   CHECK (precipitation_hours >= 0),
     precipitation_probability_max_pct   INT             CHECK (precipitation_probability_max_pct BETWEEN 0 AND 100),
     precipitation_probability_min_pct   INT             CHECK (precipitation_probability_min_pct BETWEEN 0 AND 100),
     precipitation_probability_mean_pct  INT             CHECK (precipitation_probability_mean_pct BETWEEN 0 AND 100),
-    sunshine_duration_seconds           NUMERIC(10,2)   CHECK (sunshine_duration_seconds >= 0),
+    dew_point_2m_max_celsius            NUMERIC(5,2),
+    dew_point_2m_min_celsius            NUMERIC(5,2),
+    dew_point_2m_mean_celsius           NUMERIC(5,2),
     temperature_2m_max_celsius          NUMERIC(5,2),
     temperature_2m_min_celsius          NUMERIC(5,2),
     temperature_2m_mean_celsius         NUMERIC(5,2),
@@ -129,44 +125,42 @@ create table silver.daily (
     relative_humidity_2m_max_pct        INT             CHECK (relative_humidity_2m_max_pct BETWEEN 0 AND 100),
     relative_humidity_2m_min_pct        INT             CHECK (relative_humidity_2m_min_pct BETWEEN 0 AND 100),
     relative_humidity_2m_mean_pct       INT             CHECK (relative_humidity_2m_mean_pct BETWEEN 0 AND 100),
-
-    CONSTRAINT openmeteo_daily_unique
-        UNIQUE (mountain_id, forecast_date)
+    create_date                         TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 
 -- ----------------------------
--- silver.openmeteo_hourly
+-- silver.hourly
 -- ----------------------------
-drop table if exists silver.openmeteo_hourly cascade;
+drop table if exists silver.hourly cascade;
 
-create table silver.openmeteo_hourly (
-    mtn_id                          INT             NOT NULL REFERENCES silver.wiki_mtns(mtn_id),
-    measured_at_m                   INT,
-    pulled_at                       TIMESTAMPTZ,
-    hrly_time                       TIMESTAMP       NOT NULL,
-    hrly_weather_code               INT             REFERENCES silver.weathercodes(weather_code),
-    hrly_rain_mm                    NUMERIC(10,2)   CHECK (hrly_rain_mm >= 0),
-    hrly_showers_mm                 NUMERIC(10,2)   CHECK (hrly_showers_mm >= 0),
-    hrly_snowfall_cm                NUMERIC(10,2)   CHECK (hrly_snowfall_cm >= 0),
-    hrly_snow_depth_m               NUMERIC(10,2)   CHECK (hrly_snow_depth_m >= 0),
-    hrly_precipitation_mm           NUMERIC(10,2)   CHECK (hrly_precipitation_mm >= 0),
-    hrly_precipitation_probability_pct INT          CHECK (hrly_precipitation_probability_pct BETWEEN 0 AND 100),
-    hrly_uv_index                   NUMERIC(5,2),
-    hrly_is_day                     INT,
-    hrly_visibility_m               NUMERIC(10,2),
-    hrly_cloud_cover_pct            INT             CHECK (hrly_cloud_cover_pct BETWEEN 0 AND 100),
-    hrly_dew_point_2m_celsius       NUMERIC(5,2),
-    hrly_temperature_2m_celsius     NUMERIC(5,2),
-    hrly_apparent_temperature_celsius NUMERIC(5,2),
-    hrly_relative_humidity_2m_pct   INT             CHECK (hrly_relative_humidity_2m_pct BETWEEN 0 AND 100),
-    hrly_wind_gusts_10m_kmh         NUMERIC(10,2),
-    hrly_wind_speed_10m_kmh         NUMERIC(10,2),
-    hrly_wind_speed_80m_kmh         NUMERIC(10,2),
-    hrly_wind_direction_10m         INT,
-    hrly_wind_direction_80m         INT,
-    hrly_surface_pressure_hpa       NUMERIC(10,2),
-    hrly_sunshine_duration_seconds  NUMERIC(10,2),
-    hrly_freezing_level_height_m    NUMERIC(10,2),
-    PRIMARY KEY (mtn_id, hrly_time)
+create table silver.hourly (
+    hourly_id                          VARCHAR(24)     PRIMARY KEY,
+    mountain_id                        INT             NOT NULL REFERENCES silver.mountains(mountain_id),
+    forecast_date                      DATE            NOT NULL,
+    forecast_hour                      TIME            NOT NULL,
+    measured_at                        INT,
+    weather_code                       INT             REFERENCES silver.weathercodes(weather_code),
+    uv_index                           NUMERIC(5,2),
+    is_day                             INT,
+    visibility_m                       NUMERIC(10,2),
+    cloud_cover_pct                    INT             CHECK (cloud_cover_pct BETWEEN 0 AND 100),
+    freezing_level_height_m            NUMERIC(10,2),
+    rain_mm                            NUMERIC(10,2)   CHECK (rain_mm >= 0),
+    showers_mm                         NUMERIC(10,2)   CHECK (showers_mm >= 0),
+    snowfall_cm                        NUMERIC(10,2)   CHECK (snowfall_cm >= 0),
+    snow_depth_m                       NUMERIC(10,2)   CHECK (snow_depth_m >= 0),
+    precipitation_mm                   NUMERIC(10,2)   CHECK (precipitation_mm >= 0),
+    precipitation_probability_pct      INT             CHECK (precipitation_probability_pct BETWEEN 0 AND 100),
+    temperature_2m_celsius             NUMERIC(5,2),
+    apparent_temperature_celsius       NUMERIC(5,2),
+    relative_humidity_2m_pct           INT             CHECK (relative_humidity_2m_pct BETWEEN 0 AND 100),
+    dew_point_2m_celsius               NUMERIC(5,2),
+    wind_gusts_10m_kmh                 NUMERIC(10,2),
+    wind_speed_10m_kmh                 NUMERIC(10,2),
+    wind_speed_80m_kmh                 NUMERIC(10,2),
+    wind_direction_10m                 INT,
+    wind_direction_80m                 INT,
+    surface_pressure_hpa               NUMERIC(10,2),
+    create_date                        TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

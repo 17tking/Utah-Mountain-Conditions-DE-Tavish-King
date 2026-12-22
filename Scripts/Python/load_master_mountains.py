@@ -2,11 +2,7 @@ import pandas as pd
 import psycopg2
 import psycopg2.extras as extras
 from psycopg2 import sql
-from bs4 import BeautifulSoup
-#import requests
-#import re
 import os
-#import time
 from dotenv import load_dotenv
 
 # ============================================================

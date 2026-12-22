@@ -6,7 +6,7 @@ import os
 import json
 import time
 import copy
-from utils import get_summits, log_api_call, call_api_with_retry, generate_id  # custom function to retrieve summits list
+from utils import get_summits, log_api_call, call_api_with_retry, generate_tablerow_id  # custom function to retrieve summits list
  
 # ===============================================================================================
 # This script extracts daily weather forecasts for all summits listed from the Open-Meteo API.
@@ -102,23 +102,21 @@ def main():
         daily_json = r.json()
  
         # Extract basic metadata for convenience
-        daily_latitude = daily_json.get("latitude")
-        daily_longitude = daily_json.get("longitude")
         measured_at = daily_json.get("elevation")
  
         # Record ingestion time in UTC
         create_date = datetime.now(timezone.utc).isoformat()
- 
-        # Append as tuple for batch insert
-        # Note: raw_json must be serialized to JSON string for PostgreSQL JSONB column
+
+        # generating daily row IDs inside daily_json for ingestion into silver layer
+        daily = daily_json.get("daily", {})
+        daily["daily_id"] = [generate_tablerow_id() for _ in daily.get("time", [])]
+
         rows.append((
-            s["mountain_id"],
-            daily_latitude,
-            daily_longitude,
-            measured_at,
-            create_date,
-            json.dumps(daily_json)
-        ))
+                s["mountain_id"],
+                measured_at,
+                json.dumps(daily_json),
+                create_date
+            ))
  
     # ------------------------------------
     # Insert into PostgreSQL Bronze Table
@@ -126,11 +124,9 @@ def main():
     insert_daily_query = """
         INSERT INTO bronze.daily_stg (
             mountain_id,
-            daily_latitude,
-            daily_longitude,
             measured_at,
-            create_date,
-            daily_json
+            daily_json,
+            create_date
         ) VALUES %s
     """
  

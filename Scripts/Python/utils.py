@@ -2,7 +2,7 @@ import psycopg2
 import os
 import time
 import requests
-import secrets 
+import random
 import string
 from dotenv import load_dotenv
 
@@ -139,7 +139,10 @@ def log_api_call(
         print(f"Warning: api_call_log insert failed: {e}")
 
 
-# --- Generate a Unique Alphanumeric ID. ---
-def generate_id(length=24):
-    characters = string.ascii_letters + string.digits
-    return ''.join(secrets.choice(characters) for _ in range(length))
+# --- Generate a Unique ID. ---
+def generate_tablerow_id(suffix_length=6):
+    timestamp = int(time.time())
+    chars = string.ascii_letters + string.digits
+    suffix = ''.join(random.choices(chars, k=suffix_length))
+    return f"{timestamp}{suffix}"
+
