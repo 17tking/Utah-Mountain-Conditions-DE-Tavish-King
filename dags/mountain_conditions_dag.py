@@ -37,17 +37,17 @@ with DAG(
 
     # EXTRACT & LOAD TO BRONZE
 
-    #loading master_mountains.csv to bronze
-    master_mountains_task = BashOperator(
-        task_id="load_master_mountains_bronze",
-        bash_command=f'python "{etl_path}/load_master_mountains.py"'
-    )
-
     #loading bronze.mountains_stg to silver
     load_mountains_task = BashOperator(
         task_id="load_mountains_silver",
         bash_command='psql -h host.docker.internal -U tavishk17 -d utahmountains -f "/opt/airflow/scripts/SQL/Silver/load_mountains_silver.sql"',
         env={'PGPASSWORD': '{{ var.value.password }}'}
+    )
+
+    #loading master_mountains.csv from bronze
+    master_mountains_task = BashOperator(
+        task_id="load_master_mountains",
+        bash_command=f'python "{etl_path}/load_master_mountains.py"'
     )
 
     daily_forecast_task = BashOperator(
@@ -89,7 +89,7 @@ with DAG(
     # ====================
 
     # Run Bronze tasks sequentially (prevent hitting the API too hard)
-    master_mountains_task >> load_mountains_task >> daily_forecast_task >> openmeteo_hourly_task >> openweather_alerts_task
+    load_mountains_task >> master_mountains_task >> daily_forecast_task >> openmeteo_hourly_task >> openweather_alerts_task
     
     # After all bronze loads complete, silver transforms run in parallel
     openweather_alerts_task >> [

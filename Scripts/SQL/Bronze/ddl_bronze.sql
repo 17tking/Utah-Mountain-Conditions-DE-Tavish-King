@@ -24,7 +24,7 @@ Warning:
 -- -------------------------
 -- bronze.mountains_stg
 -- -------------------------
-DROP TABLE IF EXISTS bronze.mountains_stg cascade;
+-- DROP TABLE IF EXISTS bronze.mountains_stg cascade;
 
 CREATE TABLE bronze.mountains_stg (
     mountain_id         INT            PRIMARY KEY,
