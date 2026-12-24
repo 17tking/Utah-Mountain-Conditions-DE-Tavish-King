@@ -57,7 +57,7 @@ with DAG(
 
     openmeteo_hourly_task = BashOperator(
         task_id="om_hourly_etl",
-        bash_command=f'python "{etl_path}/extract_load_openmeteo_hour_forecast.py"'
+        bash_command=f'python "{etl_path}/extract_load_hourly_forecast.py"'
     )
 
     openweather_alerts_task = BashOperator(
@@ -74,7 +74,7 @@ with DAG(
     
     load_hourly_task = BashOperator(
         task_id="load_hourly_silver",
-        bash_command='psql -h host.docker.internal -U tavishk17 -d utahmountains -f "/opt/airflow/scripts/SQL/Silver/load_om_hourly_silver.sql"',
+        bash_command='psql -h host.docker.internal -U tavishk17 -d utahmountains -f "/opt/airflow/scripts/SQL/Silver/load_hourly_forecast_silver.sql"',
         env={'PGPASSWORD': '{{ var.value.password }}'}
     )
 

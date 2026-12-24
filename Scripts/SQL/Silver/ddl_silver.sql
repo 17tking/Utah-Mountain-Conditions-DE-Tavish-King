@@ -37,7 +37,7 @@ create table silver.mountains (
     isolation_km         DECIMAL(6,2),
     mountain_latitude    DECIMAL(9,6)    NOT NULL CHECK (mountain_latitude BETWEEN -90 AND 90),
     mountain_longitude   DECIMAL(9,6)    NOT NULL CHECK (mountain_longitude BETWEEN -180 AND 180),
-    mountain_timezone    VARCHAR(50)
+    mountain_timezone    VARCHAR(50),
     create_date          TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

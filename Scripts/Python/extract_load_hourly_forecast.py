@@ -110,6 +110,10 @@ def main():
             hourly_json,
             create_date
         ) VALUES %s
+        ON CONFLICT (mountain_id) DO UPDATE SET
+            measured_at = excluded.measured_at,
+            hourly_json = excluded.hourly_json,
+            create_date = excluded.create_date
     """
  
     conn = psycopg2.connect(

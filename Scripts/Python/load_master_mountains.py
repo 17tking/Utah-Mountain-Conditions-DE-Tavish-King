@@ -1,5 +1,6 @@
 import psycopg2
 import os
+import shutil
 from dotenv import load_dotenv
 
 # ============================================================
@@ -13,7 +14,7 @@ from dotenv import load_dotenv
 # before the SQL script 'load_mountains_silver.sql'. NEEDS TO BE REMOVED!!!!!
 # ============================================================
 
-CSV_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'master_mountains.csv')
+CSV_PATH = '/opt/airflow/master_mountains.csv'
 
 COUNT_QUERY = "SELECT COUNT(*) FROM bronze.mountains_stg"
 
@@ -71,7 +72,8 @@ def export_mountains(csv_path=CSV_PATH):
             with open(tmp_path, 'w', newline='', encoding='utf-8') as f:
                 cur.copy_expert(EXPORT_QUERY, f)
 
-        os.replace(tmp_path, csv_path)
+        shutil.copyfile(tmp_path, csv_path)
+        os.remove(tmp_path)
         print(f"Hallelujah! {row_count} rows written to {csv_path}.")
 
     except Exception as e:

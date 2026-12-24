@@ -73,7 +73,7 @@ CREATE TABLE bronze.daily_stg (
     mountain_id             INT             PRIMARY KEY REFERENCES bronze.mountains_stg(mountain_id),
     measured_at             INT,
     daily_json              JSONB           NOT NULL,
-    create_date             TIMESTAMPTZ    NOT NULL DEFAULT(CURRENT_TIMESTAMP)
+    create_date             TIMESTAMPTZ     NOT NULL DEFAULT(CURRENT_TIMESTAMP)
 );
 
 -- Unique index to prevent duplicate ingestion runs
