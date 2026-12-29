@@ -6,7 +6,7 @@ import os
 import json
 import time
 import copy
-from utils import get_summits, log_api_call, call_api_with_retry, generate_tablerow_id  # custom function to retrieve summits list
+from utils import get_summits, log_api_call, call_api_with_retry  # custom function to retrieve summits list
  
 # ===============================================================================================
 # This script extracts on-the-hour weather forecasts for all summits listed from the Open-Meteo API.
@@ -85,17 +85,15 @@ def main():
             continue
  
         # Parse JSON response
+        load_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         hourly_json = r.json()
         create_date = datetime.now(timezone.utc).isoformat()
         measured_at = hourly_json.get("elevation")
 
-        # generating hourly row IDs inside JSON for ingestion into silver layer
-        hourly = hourly_json.get("hourly", {})
-        hourly["hourly_id"] = [generate_tablerow_id() for _ in hourly.get("time", [])]
-
         rows.append((
                 s["mountain_id"],
                 measured_at,
+                load_date,
                 json.dumps(hourly_json),
                 create_date
             ))
@@ -107,10 +105,11 @@ def main():
         INSERT INTO bronze.hourly_stg (
             mountain_id,
             measured_at,
+            load_date,
             hourly_json,
             create_date
         ) VALUES %s
-        ON CONFLICT (mountain_id) DO UPDATE SET
+        ON CONFLICT (mountain_id, load_date) DO UPDATE SET
             measured_at = excluded.measured_at,
             hourly_json = excluded.hourly_json,
             create_date = excluded.create_date

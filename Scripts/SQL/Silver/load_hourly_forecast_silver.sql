@@ -15,7 +15,6 @@ Notes:
 */
 
 insert into silver.hourly (
-    hourly_id,
     mountain_id,
     forecast_date,
     forecast_hour,
@@ -44,8 +43,11 @@ insert into silver.hourly (
     surface_pressure_hpa,
     create_date    
 )
-select distinct on (hourly_id)
-    (hourly_json -> 'hourly' -> 'hourly_id'                 ->> idx)::varchar  as hourly_id,
+select distinct on (mountain_id,
+                    ((hourly_json -> 'hourly' -> 'time' ->> idx)::timestamptz 
+                          AT TIME ZONE (hourly_json ->> 'timezone'))::date,
+                    ((hourly_json -> 'hourly' -> 'time' ->> idx)::timestamptz 
+                          AT TIME ZONE (hourly_json ->> 'timezone'))::time)
     mountain_id,    
     ((hourly_json -> 'hourly' -> 'time' ->> idx)::timestamptz 
                           AT TIME ZONE (hourly_json ->> 'timezone'))::date     as forecast_date,
@@ -84,9 +86,11 @@ where create_date::timestamp > coalesce(
     (select max(create_date::timestamp) from silver.hourly),
     '1900-01-01'::timestamp
 )
-order by hourly_id, 
-        create_date desc
-on conflict (hourly_id)
+order by mountain_id,
+         forecast_date, 
+         forecast_hour,
+         create_date desc
+on conflict (mountain_id, forecast_date, forecast_hour)
 do update set
     measured_at                   = excluded.measured_at,
     weather_code                  = excluded.weather_code,

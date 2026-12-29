@@ -6,7 +6,7 @@ import os
 import json
 import time
 import copy
-from utils import get_summits, log_api_call, call_api_with_retry, generate_tablerow_id  # custom function to retrieve summits list
+from utils import get_summits, log_api_call, call_api_with_retry  # custom function to retrieve summits list
  
 # ===============================================================================================
 # This script extracts daily weather forecasts for all summits listed from the Open-Meteo API.
@@ -103,17 +103,15 @@ def main():
  
         # Extract basic metadata for convenience
         measured_at = daily_json.get("elevation")
+        load_date   = datetime.now(timezone.utc).strftime("%Y-%m-%d")
  
         # Record ingestion time in UTC
         create_date = datetime.now(timezone.utc).isoformat()
 
-        # generating daily row IDs inside daily_json for ingestion into silver layer
-        daily = daily_json.get("daily", {})
-        daily["daily_id"] = [generate_tablerow_id() for _ in daily.get("time", [])]
-
         rows.append((
                 s["mountain_id"],
                 measured_at,
+                load_date,
                 json.dumps(daily_json),
                 create_date
             ))
@@ -125,10 +123,11 @@ def main():
         INSERT INTO bronze.daily_stg (
             mountain_id,
             measured_at,
+            load_date,
             daily_json,
             create_date
         ) VALUES %s
-        ON CONFLICT (mountain_id) DO UPDATE SET
+        ON CONFLICT (mountain_id, load_date) DO UPDATE SET
             measured_at = excluded.measured_at,
             daily_json  = excluded.daily_json,
             create_date = excluded.create_date

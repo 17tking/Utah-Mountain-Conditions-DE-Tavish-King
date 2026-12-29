@@ -2,8 +2,6 @@ import psycopg2
 import os
 import time
 import requests
-import random
-import string
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -137,12 +135,4 @@ def log_api_call(
     except Exception as e:
         # Logging should never crash the pipeline — fail silently here
         print(f"Warning: api_call_log insert failed: {e}")
-
-
-# --- Generate a Unique ID. ---
-def generate_tablerow_id(suffix_length=6):
-    timestamp = int(time.time())
-    chars = string.ascii_letters + string.digits
-    suffix = ''.join(random.choices(chars, k=suffix_length))
-    return f"{timestamp}{suffix}"
 

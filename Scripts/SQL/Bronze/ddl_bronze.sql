@@ -72,13 +72,14 @@ DROP TABLE IF EXISTS bronze.daily_stg cascade;
 CREATE TABLE bronze.daily_stg (
     mountain_id             INT             PRIMARY KEY REFERENCES bronze.mountains_stg(mountain_id),
     measured_at             INT,
+    load_date               DATE,           -- for append purposes
     daily_json              JSONB           NOT NULL,
     create_date             TIMESTAMPTZ     NOT NULL DEFAULT(CURRENT_TIMESTAMP)
 );
 
 -- Unique index to prevent duplicate ingestion runs
 CREATE UNIQUE INDEX if NOT EXISTS bronze_openmeteo_daily_unique_idx
-ON bronze.daily_stg (mountain_id, create_date);
+ON bronze.daily_stg (mountain_id, load_date);
 
 
 -- -------------------------
@@ -89,6 +90,7 @@ DROP TABLE IF EXISTS bronze.hourly_stg cascade;
 CREATE TABLE bronze.hourly_stg (
     mountain_id             INT             PRIMARY KEY REFERENCES bronze.mountains_stg(mountain_id),
     measured_at             INT,
+    load_date               DATE,           -- for append purposes
     hourly_json             JSONB           NOT NULL,
     create_date             TIMESTAMPTZ     NOT NULL DEFAULT(CURRENT_TIMESTAMP) -- timestamp will be created if none is ingested from extract_load script
 );

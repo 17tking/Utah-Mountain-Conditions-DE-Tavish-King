@@ -14,7 +14,6 @@ Note:
 */
 
 insert into silver.daily (
-    daily_id,
     mountain_id,
     forecast_date,
     measured_at,
@@ -62,8 +61,9 @@ insert into silver.daily (
     relative_humidity_2m_mean_pct,
     create_date
 )
-select distinct on (daily_id)
-    (daily_json  -> 'daily' -> 'daily_id'                    ->> idx)::varchar        as daily_id, 
+select distinct on (mountain_id, 
+                    ((daily_json -> 'daily' -> 'time' ->> idx)::timestamptz 
+                            AT TIME ZONE (daily_json ->> 'timezone'))::date)
     mountain_id,
     ((daily_json -> 'daily' -> 'time' ->> idx)::timestamptz 
                             AT TIME ZONE (daily_json ->> 'timezone'))::date           as forecast_date,
@@ -122,9 +122,10 @@ where create_date > coalesce(
     (select max(create_date) from silver.daily),
     '1900-01-01'
 )
-order by daily_id, 
-        create_date desc
-on conflict (daily_id)
+order by mountain_id,
+         forecast_date, 
+         create_date desc
+on conflict (mountain_id, forecast_date)
 do update set
     measured_at                         = excluded.measured_at,
     create_date                         = excluded.create_date,

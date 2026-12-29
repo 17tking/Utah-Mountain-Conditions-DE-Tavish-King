@@ -79,7 +79,6 @@ create table silver.alerts (
 drop table if exists silver.daily cascade;
 
 create table silver.daily (
-    daily_id                            VARCHAR(24)     PRIMARY KEY,
     mountain_id                         INT             NOT NULL REFERENCES silver.mountains(mountain_id),
     forecast_date                       DATE            NOT NULL,
     measured_at                         INT,
@@ -128,6 +127,9 @@ create table silver.daily (
     create_date                         TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+ALTER TABLE silver.daily
+    ADD CONSTRAINT uq_mountain_forecast UNIQUE (mountain_id, forecast_date);
+
 
 -- ----------------------------
 -- silver.hourly
@@ -135,7 +137,6 @@ create table silver.daily (
 drop table if exists silver.hourly cascade;
 
 create table silver.hourly (
-    hourly_id                          VARCHAR(24)     PRIMARY KEY,
     mountain_id                        INT             NOT NULL REFERENCES silver.mountains(mountain_id),
     forecast_date                      DATE            NOT NULL,
     forecast_hour                      TIME            NOT NULL,
@@ -164,3 +165,7 @@ create table silver.hourly (
     surface_pressure_hpa               NUMERIC(10,2),
     create_date                        TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE silver.hourly
+    ADD CONSTRAINT uq_mountain_forecast_hour
+    UNIQUE (mountain_id, forecast_date, forecast_hour);
