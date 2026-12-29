@@ -96,5 +96,5 @@ CREATE TABLE bronze.hourly_stg (
 );
 
 -- Unique index to prevent duplicate ingestion runs
-CREATE UNIQUE INDEX if NOT EXISTS bronze_openmeteo_hourly_unique_idx
-ON bronze.hourly_stg (mountain_id, create_date);
+CREATE UNIQUE INDEX if NOT EXISTS bronze_openmeteo_hourly_unique_index
+ON bronze.hourly_stg (mountain_id, load_date);
