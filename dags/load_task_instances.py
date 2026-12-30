@@ -1,7 +1,9 @@
 from airflow import DAG
 from airflow.operators.python import PythonOperator
-from datetime import datetime
+from airflow.providers.smtp.notifications.smtp import SmtpNotifier
+from datetime import datetime, timedelta
 
+import pendulum
 import requests
 import os
 import psycopg2
@@ -12,6 +14,32 @@ load_dotenv()
 
 ENDPOINT_URL = "http://airflow-apiserver:8080"
 
+# Email Notif
+def notify(status):
+    return SmtpNotifier(
+        smtp_conn_id="smtp_default",
+        from_email="tavishk4@gmail.com",
+        to="tavishk4@gmail.com",
+        subject=f"{{{{ dag.dag_id }}}}: {status}",
+        html_content=(
+            f"Run {{{{ run_id }}}} finished with status: {status}<br>"
+            "Sent: {{ macros.datetime.now(macros.dateutil.tz.gettz('America/Denver'))"
+            ".strftime('%Y-%m-%d %I:%M %p %Z') }}"
+        ),
+    )
+
+# Failed Pipeline logs (ERRORs)
+task_failed = SmtpNotifier(
+    smtp_conn_id="smtp_default",
+    from_email="tavishk4@gmail.com",
+    to="tavishk4@gmail.com",
+    subject="{{ dag.dag_id }}: task {{ ti.task_id }} FAILED",
+    html_content=(
+        "Run: {{ run_id }}<br>"
+        "Error: {{ exception }}<br>"
+        '<a href="{{ ti.log_url }}">View full log</a>'
+    ),
+)
 
 # --- Airflow REST API ---
 def get_token():
@@ -120,10 +148,16 @@ def run_load_task_instances():
 with DAG(
     dag_id="load_task_instances",
     description="Loads task instance data from airflow API into META schema in utahmountains database.",
-    start_date=datetime(2025, 1, 1),
-    schedule="0 9 * * *", #3am mdt
+    on_success_callback=notify("SUCCESS"),
+    start_date=pendulum.datetime(2025, 1, 1, tz="America/Denver"),
+    schedule="0 2 * * *", #2am Utah Time, MST or MDT
     catchup=False,
     tags=["meta"],
+    default_args={
+        "on_failure_callback": task_failed,
+        "retries": 2,
+        "retry_delay": timedelta(minutes=5),
+    },
 ) as dag:
 
     load = PythonOperator(
