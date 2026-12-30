@@ -80,7 +80,7 @@ CREATE TABLE bronze.daily_stg (
 );
 
 -- Unique index to prevent duplicate ingestion runs
-CREATE UNIQUE INDEX if NOT EXISTS bronze_openmeteo_daily_unique_idx
+CREATE UNIQUE INDEX if NOT EXISTS bronze_openmeteo_daily_unique_index
 ON bronze.daily_stg (mountain_id, load_date);
 
 
