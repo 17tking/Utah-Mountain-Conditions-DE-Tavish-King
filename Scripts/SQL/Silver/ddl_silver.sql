@@ -45,7 +45,7 @@ create table silver.mountains (
 -- -------------------------
 -- silver.weathercodes
 -- -------------------------
-drop table if exists silver.weathercodes cascade;
+-- drop table if exists silver.weathercodes cascade;
 
 create table silver.weathercodes (
     weather_code    INT         NOT NULL,
