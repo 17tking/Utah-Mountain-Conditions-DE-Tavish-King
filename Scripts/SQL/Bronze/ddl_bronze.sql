@@ -56,10 +56,11 @@ CREATE TABLE bronze.alerts_stg (
 );
 
 -- Unique index to prevent duplicate alerts
-CREATE UNIQUE INDEX if NOT EXISTS bronze_alerts_unique_idx
+CREATE UNIQUE INDEX bronze_alerts_unique_idx
 ON bronze.alerts_stg (
     mountain_id,
     load_date,
+    (alert_json->>'sender_name'),
     (alert_json->>'event'),
     (alert_json->>'start'),
     (alert_json->>'end')

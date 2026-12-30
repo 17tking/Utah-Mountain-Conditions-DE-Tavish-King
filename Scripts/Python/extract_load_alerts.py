@@ -112,9 +112,10 @@ def load_alerts_to_postgres(results):
             alert_json,
             create_date
             ) VALUES %s
-        ON CONFLICT (mountain_id, load_date) DO UPDATE SET
-            alert_json = excluded.alert_json,
-            create_date = excluded.create_date
+        ON CONFLICT (mountain_id,load_date,(alert_json->>'sender_name'),(alert_json->>'event'),(alert_json->>'start'),(alert_json->>'end')
+) DO UPDATE SET
+    alert_json  = excluded.alert_json,
+    create_date = excluded.create_date
     """
 
     # Preparing data for execute values
