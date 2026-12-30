@@ -1,12 +1,14 @@
 from airflow import DAG
 from airflow.operators.bash import BashOperator
 from datetime import datetime, timedelta
+from airflow.providers.smtp.notifications.smtp import SmtpNotifier
+import pendulum
 #from airflow.models import Variable
 
 # ===============================================================================================
 # This DAG runs all ETL python scripts as tasks. 
 # Extracts weather data from OpenMeteo & OpenWeather APIs, transforms to silver layer
-# Schedule: Daily @ 1am MDT
+# Schedule: Daily @ 1am Mountain Time
 # Retries: 2 attempts with 5-minute delay
 #   > note: scripts already contain 3 retries with delays between each mountain_id call
 #   > 5-minute delay is to prevent calling API too hard
@@ -14,13 +16,40 @@ from datetime import datetime, timedelta
 
 etl_path = "/opt/airflow/scripts/Python"
 
+# Email Notif.
+def notify(status):
+    return SmtpNotifier(
+        smtp_conn_id="smtp_default",
+        from_email="tavishk4@gmail.com",
+        to="tavishk4@gmail.com",
+        subject=f"{{{{ dag.dag_id }}}}: {status}",
+        html_content=(
+            f"Run {{{{ run_id }}}} finished with status: {status}<br>"
+            "Sent: {{ macros.datetime.now(macros.dateutil.tz.gettz('America/Denver'))"
+            ".strftime('%Y-%m-%d %I:%M %p %Z') }}"
+        ),
+    )
+
+# Error Logs
+task_failed = SmtpNotifier(
+    smtp_conn_id="smtp_default",
+    from_email="tavishk4@gmail.com",
+    to="tavishk4@gmail.com",
+    subject="{{ dag.dag_id }}: task {{ ti.task_id }} FAILED",
+    html_content=(
+        "Run: {{ run_id }}<br>"
+        "Error: {{ exception }}<br>"
+        '<a href="{{ ti.log_url }}">View full log</a>'
+    ),
+)
+
 default_args = {
     'owner': 'tavish',
     'retries': 2,
     'retry_delay': timedelta(minutes=5),
     'email_on_failure': False, 
     'email_on_retry': False,
-    #'email': [Variable.get('email')] # added email var to airflow admin
+    'on_failure_callback': task_failed,
 }
 
 
@@ -28,8 +57,9 @@ with DAG(
     dag_id="mountain_conditions_pipeline",
     default_args=default_args,
     description="ETL pipeline for Utah mountain weather conditions",
-    start_date=datetime(2025, 1, 1),
-    schedule="0 7 * * *", #1am daily in MDT. 7am in UTC.
+    on_success_callback=notify("SUCCESS"),
+    start_date=pendulum.datetime(2025, 1, 1, tz="America/Denver"),
+    schedule="0 1 * * *", #1am Utah Time, MST or MDT
     catchup=False,
     tags=['weather', 'etl', 'mountains']
 ) as dag:
