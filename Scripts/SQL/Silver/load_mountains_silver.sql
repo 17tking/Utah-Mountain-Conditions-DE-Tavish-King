@@ -24,6 +24,8 @@ where mountain_latitude between -90 and 90
 	and mountain_longitude between -180 and 180
 	and elevation_ft > 0
 	and elevation_m > 0
+order by mountain_id,
+		 create_date desc
 on conflict (mountain_id) 
 do update set
 	mountain_name      = excluded.mountain_name, 

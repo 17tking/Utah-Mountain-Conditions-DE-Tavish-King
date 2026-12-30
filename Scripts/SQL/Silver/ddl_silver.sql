@@ -61,7 +61,6 @@ create table silver.weathercodes (
 drop table if exists silver.alerts cascade;
 
 create table silver.alerts (
-    alert_id         VARCHAR(24)     PRIMARY KEY,
     mountain_id      INT             NOT NULL REFERENCES silver.mountains(mountain_id),
     sender_name      VARCHAR(100),
     event_name       VARCHAR(100)    NOT NULL,
@@ -71,6 +70,9 @@ create table silver.alerts (
     alert_tags       JSONB,
     create_date      TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+create unique index if not exists silver_alerts_unique_idx
+on silver.alerts (mountain_id, sender_name, event_name, start_time);
 
 
 -- ----------------------------

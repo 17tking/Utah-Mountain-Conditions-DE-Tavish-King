@@ -6,7 +6,7 @@ import time
 from datetime import timezone, datetime
 import os
 from dotenv import load_dotenv
-from utils import get_summits, generate_tablerow_id
+from utils import get_summits
 
 # ===============================================================
 # This script extracts daily weather alerts for all summits listed
@@ -27,7 +27,6 @@ load_dotenv()
 
 OWKEY = os.getenv('OWKEY')
 
-
 # ------------
 # API Caller
 # ------------
@@ -46,10 +45,6 @@ def fetch_alerts(latitude, longitude):
         return []
     
     alerts = alert_data.get("alerts") or []
-
-    # insert alert row ID into json for loading into silver layer
-    for alert in alerts:
-        alert["alert_id"] = generate_tablerow_id()
 
     return alerts
 
@@ -74,9 +69,13 @@ def extract_all_summits():
         # Record ingestion time in UTC
         create_date = datetime.now(timezone.utc).isoformat()
 
+        # Record load date
+        load_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
         for a in alerts:
             results.append({
                 "mountain_id": s["mountain_id"],
+                "load_date": load_date,
                 "alert_json": a,
                 "create_date": create_date
             })
@@ -108,11 +107,12 @@ def load_alerts_to_postgres(results):
 
     insert_alerts_query = """
         INSERT INTO bronze.alerts_stg (
-            mountain_id, 
+            mountain_id,
+            load_date,
             alert_json,
             create_date
             ) VALUES %s
-        ON CONFLICT (mountain_id) DO UPDATE SET
+        ON CONFLICT (mountain_id, load_date) DO UPDATE SET
             alert_json = excluded.alert_json,
             create_date = excluded.create_date
     """
@@ -121,6 +121,7 @@ def load_alerts_to_postgres(results):
     values = [
         (
             r["mountain_id"],
+            r["load_date"],
             json.dumps(r["alert_json"]),
             r["create_date"]
         )

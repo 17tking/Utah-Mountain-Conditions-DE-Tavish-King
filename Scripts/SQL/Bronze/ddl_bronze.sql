@@ -50,6 +50,7 @@ DROP TABLE IF EXISTS bronze.alerts_stg cascade;
 
 CREATE TABLE bronze.alerts_stg (
     mountain_id      INT           REFERENCES bronze.mountains_stg(mountain_id),
+    load_date        DATE,
     alert_json       JSONB         NOT NULL,
     create_date      TIMESTAMPTZ   NOT NULL DEFAULT(CURRENT_TIMESTAMP)
 );
@@ -58,6 +59,7 @@ CREATE TABLE bronze.alerts_stg (
 CREATE UNIQUE INDEX if NOT EXISTS bronze_alerts_unique_idx
 ON bronze.alerts_stg (
     mountain_id,
+    load_date,
     (alert_json->>'event'),
     (alert_json->>'start'),
     (alert_json->>'end')

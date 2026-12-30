@@ -12,7 +12,6 @@ Notes:
 */
 
 insert into silver.alerts (
-    alert_id, 
     mountain_id,  
     sender_name, 
     event_name, 
@@ -22,8 +21,7 @@ insert into silver.alerts (
     alert_tags,
     create_date
     )
-select
-    alert_json ->> 'alert_id'                                                       as alert_id,
+select distinct on (mountain_id, sender_name, event_name, start_time)
     mountain_id,
     alert_json ->> 'sender_name'                                       				as sender_name,
     alert_json ->> 'event'                                             				as event_name,
@@ -34,7 +32,11 @@ select
     create_date::timestamp                                                          as create_date
 from bronze.alerts_stg
 where alert_json is not null
-on conflict (alert_id) do update set
-    end_time       = excluded.end_time,
-    description    = excluded.description,
-    alert_tags     = excluded.alert_tags;
+order by mountain_id, sender_name, event_name, start_time,
+         bronze.alerts_stg.create_date desc
+on conflict (mountain_id, sender_name, event_name, start_time) do update set
+    end_time    = excluded.end_time,
+    description = excluded.description,
+    alert_tags  = excluded.alert_tags,
+    create_date = excluded.create_date
+where excluded.create_date >= silver.alerts.create_date;
