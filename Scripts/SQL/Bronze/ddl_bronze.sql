@@ -73,7 +73,7 @@ ON bronze.alerts_stg (
 DROP TABLE IF EXISTS bronze.daily_stg cascade;
 
 CREATE TABLE bronze.daily_stg (
-    mountain_id             INT             PRIMARY KEY REFERENCES bronze.mountains_stg(mountain_id),
+    mountain_id             INT             REFERENCES bronze.mountains_stg(mountain_id),
     measured_at             INT,
     load_date               DATE,           -- for append purposes
     daily_json              JSONB           NOT NULL,
@@ -91,7 +91,7 @@ ON bronze.daily_stg (mountain_id, load_date);
 DROP TABLE IF EXISTS bronze.hourly_stg cascade;
 
 CREATE TABLE bronze.hourly_stg (
-    mountain_id             INT             PRIMARY KEY REFERENCES bronze.mountains_stg(mountain_id),
+    mountain_id             INT             REFERENCES bronze.mountains_stg(mountain_id),
     measured_at             INT,
     load_date               DATE,           -- for append purposes
     hourly_json             JSONB           NOT NULL,
